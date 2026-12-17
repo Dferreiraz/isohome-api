@@ -1,0 +1,24 @@
+CREATE TABLE IF NOT EXISTS app_state (
+  id INTEGER PRIMARY KEY CHECK (id = 1),
+  current_week INTEGER NOT NULL DEFAULT 1,
+  last_workout TEXT
+);
+
+INSERT INTO app_state (id, current_week, last_workout)
+VALUES (1, 1, NULL)
+ON CONFLICT (id) DO NOTHING;
+
+CREATE TABLE IF NOT EXISTS workout_sessions (
+  id SERIAL PRIMARY KEY,
+  workout_type TEXT NOT NULL,
+  week_number INTEGER NOT NULL,
+  total_sets INTEGER NOT NULL,
+  completed_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS set_logs (
+  id SERIAL PRIMARY KEY,
+  session_id INTEGER NOT NULL REFERENCES workout_sessions (id) ON DELETE CASCADE,
+  exercise_id TEXT NOT NULL,
+  set_number INTEGER NOT NULL
+);
