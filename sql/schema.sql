@@ -13,7 +13,8 @@ CREATE TABLE IF NOT EXISTS workout_sessions (
   workout_type TEXT NOT NULL,
   week_number INTEGER NOT NULL,
   total_sets INTEGER NOT NULL,
-  completed_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+  completed_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  client_id UUID UNIQUE
 );
 
 CREATE TABLE IF NOT EXISTS set_logs (
@@ -22,3 +23,8 @@ CREATE TABLE IF NOT EXISTS set_logs (
   exercise_id TEXT NOT NULL,
   set_number INTEGER NOT NULL
 );
+
+-- Migração segura para bancos já existentes (retrocompatível):
+-- adiciona client_id e garante o índice único usado pelo ON CONFLICT.
+ALTER TABLE workout_sessions ADD COLUMN IF NOT EXISTS client_id UUID;
+CREATE UNIQUE INDEX IF NOT EXISTS workout_sessions_client_id_key ON workout_sessions (client_id);

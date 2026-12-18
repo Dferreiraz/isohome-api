@@ -22,6 +22,11 @@ app.get('/health', async (req, res) => {
 
 app.use('/api', workoutRoutes)
 
+app.use((err, req, res, next) => {
+  console.error('Erro não tratado:', err)
+  return res.status(500).json({ error: 'Erro interno do servidor' })
+})
+
 app.listen(PORT, () => {
   console.log(`IsoHome API rodando na porta ${PORT}`)
 })
