@@ -121,8 +121,10 @@ A API disponibiliza endpoints para consulta e gerenciamento do estado do ciclo d
 | `GET` | `/api/state` | Consulta o estado atual do ciclo de treinamento. |
 | `PATCH` | `/api/state/week` | Atualiza a semana atual do ciclo (1 a 12). |
 | `GET` | `/api/workouts` | Consulta o histórico de sessões. |
+| `GET` | `/api/workouts/:id` | Consulta uma sessão com o detalhe das séries registradas. |
 | `POST` | `/api/workouts` | Registra uma nova sessão de treinamento. |
 | `DELETE` | `/api/workouts/:id` | Remove uma sessão e seus registros relacionados. |
+| `GET` | `/api/exercises/:exerciseId/last` | Consulta o último registro de um exercício (progressão de carga). |
 
 ### Exemplos de requisições
 
@@ -150,9 +152,40 @@ A API disponibiliza endpoints para consulta e gerenciamento do estado do ciclo d
 }
 ```
 
+**Registro de uma sessão com detalhes por série (v1.1)**
+
+`POST /api/workouts`
+
+```json
+{
+  "workoutType": "B",
+  "weekNumber": 3,
+  "durationSeconds": 1560,
+  "setDetails": [
+    {
+      "exerciseId": "wall-sit",
+      "setNumber": 1,
+      "weightKg": 12.5,
+      "reps": 12,
+      "durationSeconds": 45
+    }
+  ]
+}
+```
+
+`completedSetsMap` continua aceito para clientes antigos, e os campos `durationSeconds`, `weightKg`, `reps` e `durationSeconds` (por série) são opcionais.
+
 **Consulta do histórico com limite de resultados**
 
 `GET /api/workouts?limit=30`
+
+**Consulta de uma sessão com suas séries**
+
+`GET /api/workouts/12`
+
+**Consulta do último registro de um exercício**
+
+`GET /api/exercises/wall-sit/last`
 
 ---
 
