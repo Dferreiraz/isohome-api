@@ -1,0 +1,661 @@
+openapi: 3.0.3
+info:
+  title: IsoHome API
+  version: 1.2.0
+  description: |
+    API REST do projeto IsoHome para gerenciamento de treinos, sessões,
+    exercícios customizados e histórico de atividades.
+  license:
+    name: MIT
+    url: https://github.com/Dferreiraz/isohome-api/blob/main/LICENSE
+servers:
+  - url: https://isohome-api.onrender.com
+    description: Produção
+  - url: http://localhost:3333
+    description: Desenvolvimento local
+tags:
+  - name: Sistema
+  - name: Ciclo
+  - name: Treinos
+  - name: Exercícios
+paths:
+  /health:
+    get:
+      tags: [Sistema]
+      summary: Verifica a API e a conexão com o banco
+      responses:
+        '200':
+          description: API e banco operacionais
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Health'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+  /api/state:
+    get:
+      tags: [Ciclo]
+      summary: Consulta o estado atual do ciclo
+      responses:
+        '200':
+          description: Estado do ciclo
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AppState'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+  /api/state/week:
+    patch:
+      tags: [Ciclo]
+      summary: Atualiza a semana atual do ciclo
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [week]
+              properties:
+                week:
+                  type: integer
+                  minimum: 1
+                  maximum: 12
+                  example: 2
+      responses:
+        '200':
+          description: Estado atualizado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AppState'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+  /api/workouts:
+    get:
+      tags: [Treinos]
+      summary: Lista o histórico de sessões
+      parameters:
+        - name: limit
+          in: query
+          description: Quantidade máxima de sessões (1 a 100).
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 30
+      responses:
+        '200':
+          description: Lista de sessões
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/WorkoutSession'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+    post:
+      tags: [Treinos]
+      summary: Registra uma sessão de treino
+      description: |
+        Aceita `completedSetsMap` (clientes antigos) e/ou `setDetails`.
+        O `clientId` torna a operação idempotente: reenvios retornam 200
+        com a sessão existente em vez de duplicar registros.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WorkoutInput'
+      responses:
+        '201':
+          description: Sessão criada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkoutSession'
+        '200':
+          description: Sessão já existente para o mesmo clientId (reenvio idempotente)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkoutSession'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+  /api/workouts/{id}:
+    parameters:
+      - $ref: '#/components/parameters/WorkoutId'
+    get:
+      tags: [Treinos]
+      summary: Consulta uma sessão com as séries detalhadas
+      responses:
+        '200':
+          description: Sessão com set_logs
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkoutSessionDetail'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+    delete:
+      tags: [Treinos]
+      summary: Remove uma sessão e seus registros relacionados
+      responses:
+        '204':
+          description: Sessão removida
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+  /api/exercises:
+    get:
+      tags: [Exercícios]
+      summary: Lista exercícios
+      parameters:
+        - name: includeArchived
+          in: query
+          description: Inclui exercícios arquivados (soft delete).
+          schema:
+            type: boolean
+            default: false
+      responses:
+        '200':
+          description: Lista de exercícios com alternativas
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Exercise'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+    post:
+      tags: [Exercícios]
+      summary: Cria um exercício customizado
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ExerciseInput'
+      responses:
+        '201':
+          description: Exercício criado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Exercise'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+  /api/exercises/{exerciseId}:
+    parameters:
+      - $ref: '#/components/parameters/ExerciseId'
+    get:
+      tags: [Exercícios]
+      summary: Consulta um exercício e suas alternativas
+      responses:
+        '200':
+          description: Exercício encontrado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Exercise'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+    patch:
+      tags: [Exercícios]
+      summary: Atualiza parcialmente um exercício
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ExerciseUpdate'
+      responses:
+        '200':
+          description: Exercício atualizado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Exercise'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+    delete:
+      tags: [Exercícios]
+      summary: Arquiva um exercício (soft delete)
+      description: Preserva o histórico em `set_logs`.
+      responses:
+        '204':
+          description: Exercício arquivado
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+  /api/exercises/{exerciseId}/alternatives:
+    parameters:
+      - $ref: '#/components/parameters/ExerciseId'
+    put:
+      tags: [Exercícios]
+      summary: Substitui a lista de alternativas do exercício
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AlternativesInput'
+      responses:
+        '200':
+          description: Alternativas atualizadas
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Exercise'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+  /api/exercises/{exerciseId}/last:
+    parameters:
+      - $ref: '#/components/parameters/ExerciseId'
+    get:
+      tags: [Exercícios]
+      summary: Último registro de um exercício (progressão de carga)
+      responses:
+        '200':
+          description: Último set_log com dados da sessão
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LastExerciseLog'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+  /api/reset:
+    post:
+      tags: [Ciclo]
+      summary: Reseta treinos e estado do ciclo
+      responses:
+        '204':
+          description: Dados resetados
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+components:
+  parameters:
+    WorkoutId:
+      name: id
+      in: path
+      required: true
+      description: ID da sessão de treino.
+      schema:
+        type: integer
+        minimum: 1
+    ExerciseId:
+      name: exerciseId
+      in: path
+      required: true
+      description: Slug ou UUID do exercício.
+      schema:
+        type: string
+        example: wall-sit
+  responses:
+    BadRequest:
+      description: Payload ou identificador inválido
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    NotFound:
+      description: Recurso não encontrado
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Conflict:
+      description: 'Conflito (ex.: exercício já cadastrado)'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    TooManyRequests:
+      description: Limite de requisições excedido
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    InternalServerError:
+      description: Erro interno inesperado
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+  schemas:
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: string
+      additionalProperties: true
+    Health:
+      type: object
+      properties:
+        status:
+          type: string
+          enum: [ok, error]
+        database:
+          type: string
+          enum: [connected, disconnected]
+    AppState:
+      type: object
+      properties:
+        current_week:
+          type: integer
+          minimum: 1
+          maximum: 12
+        last_workout:
+          type: string
+          nullable: true
+          example: A
+    SetDetail:
+      type: object
+      required: [exerciseId, setNumber]
+      properties:
+        exerciseId:
+          type: string
+          example: wall-sit
+        setNumber:
+          type: integer
+          minimum: 1
+        weightKg:
+          type: number
+          minimum: 0
+          nullable: true
+        reps:
+          type: integer
+          minimum: 0
+          nullable: true
+        durationSeconds:
+          type: integer
+          minimum: 0
+          nullable: true
+    WorkoutInput:
+      type: object
+      required: [workoutType, weekNumber]
+      properties:
+        workoutType:
+          type: string
+          enum: [A, B]
+        weekNumber:
+          type: integer
+          minimum: 1
+          maximum: 12
+        completedSetsMap:
+          type: object
+          description: Mapa exerciseId -> números das séries concluídas (clientes antigos).
+          additionalProperties:
+            type: array
+            items:
+              type: integer
+              minimum: 1
+          example:
+            wall-sit: [1, 2, 3, 4]
+        setDetails:
+          type: array
+          items:
+            $ref: '#/components/schemas/SetDetail'
+        durationSeconds:
+          type: integer
+          minimum: 0
+          nullable: true
+        completedAt:
+          type: string
+          format: date-time
+          nullable: true
+        clientId:
+          type: string
+          format: uuid
+          nullable: true
+    SetLog:
+      type: object
+      properties:
+        id:
+          type: integer
+        exercise_id:
+          type: string
+        set_number:
+          type: integer
+        weight_kg:
+          type: number
+          nullable: true
+        reps:
+          type: integer
+          nullable: true
+        duration_seconds:
+          type: integer
+          nullable: true
+    WorkoutSession:
+      type: object
+      properties:
+        id:
+          type: integer
+        workout_type:
+          type: string
+          enum: [A, B]
+        week_number:
+          type: integer
+        total_sets:
+          type: integer
+        duration_seconds:
+          type: integer
+          nullable: true
+        completed_at:
+          type: string
+          format: date-time
+        client_id:
+          type: string
+          format: uuid
+          nullable: true
+    WorkoutSessionDetail:
+      allOf:
+        - $ref: '#/components/schemas/WorkoutSession'
+        - type: object
+          properties:
+            set_logs:
+              type: array
+              items:
+                $ref: '#/components/schemas/SetLog'
+    ExerciseSummary:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+    Exercise:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        muscle_group:
+          type: string
+          nullable: true
+        equipment:
+          type: string
+          nullable: true
+        default_sets:
+          type: integer
+          nullable: true
+        default_reps_or_time:
+          type: string
+          nullable: true
+        is_isometric:
+          type: boolean
+        is_archived:
+          type: boolean
+        notes:
+          type: string
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+        alternatives:
+          type: array
+          items:
+            $ref: '#/components/schemas/ExerciseSummary'
+    ExerciseInput:
+      type: object
+      required: [id, name]
+      properties:
+        id:
+          type: string
+          description: Slug ou UUID.
+          example: wall-sit-custom
+        name:
+          type: string
+          example: Wall Sit Custom
+        muscleGroup:
+          type: string
+          nullable: true
+        equipment:
+          type: string
+          nullable: true
+        defaultSets:
+          type: integer
+          minimum: 0
+          nullable: true
+        defaultRepsOrTime:
+          type: string
+          nullable: true
+          example: 30-45s
+        isIsometric:
+          type: boolean
+        isArchived:
+          type: boolean
+        notes:
+          type: string
+          nullable: true
+    ExerciseUpdate:
+      type: object
+      minProperties: 1
+      properties:
+        name:
+          type: string
+        muscleGroup:
+          type: string
+          nullable: true
+        equipment:
+          type: string
+          nullable: true
+        defaultSets:
+          type: integer
+          minimum: 0
+          nullable: true
+        defaultRepsOrTime:
+          type: string
+          nullable: true
+        isIsometric:
+          type: boolean
+        isArchived:
+          type: boolean
+        notes:
+          type: string
+          nullable: true
+    AlternativesInput:
+      type: object
+      required: [alternativeIds]
+      properties:
+        alternativeIds:
+          type: array
+          items:
+            type: string
+          example: ['wall-sit', 'agachamento-livre']
+    LastExerciseLog:
+      type: object
+      properties:
+        id:
+          type: integer
+        session_id:
+          type: integer
+        exercise_id:
+          type: string
+        set_number:
+          type: integer
+        weight_kg:
+          type: number
+          nullable: true
+        reps:
+          type: integer
+          nullable: true
+        duration_seconds:
+          type: integer
+          nullable: true
+        completed_at:
+          type: string
+          format: date-time
+        week_number:
+          type: integer

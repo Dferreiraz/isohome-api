@@ -1,0 +1,292 @@
+{
+  "info": {
+    "_postman_id": "b3f6c2a1-4d5e-4f6a-9b7c-1d2e3f4a5b6c",
+    "name": "IsoHome API",
+    "description": "Coleção de requisições da IsoHome API (v1.2.0). Por padrão aponta para produção; altere a variável baseUrl para http://localhost:3333 para testar localmente.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "https://isohome-api.onrender.com"
+    },
+    {
+      "key": "workoutId",
+      "value": "1"
+    },
+    {
+      "key": "exerciseId",
+      "value": "wall-sit"
+    },
+    {
+      "key": "clientId",
+      "value": "123e4567-e89b-12d3-a456-426614174000"
+    }
+  ],
+  "item": [
+    {
+      "name": "Sistema",
+      "item": [
+        {
+          "name": "Health check",
+          "event": [],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/health"
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Ciclo",
+      "item": [
+        {
+          "name": "Consultar estado do ciclo",
+          "event": [],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/state"
+          },
+          "response": []
+        },
+        {
+          "name": "Atualizar semana",
+          "event": [],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"week\": 2\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{baseUrl}}/api/state/week"
+          },
+          "response": []
+        },
+        {
+          "name": "Resetar treinos",
+          "event": [],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/api/reset"
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Treinos",
+      "item": [
+        {
+          "name": "Listar treinos",
+          "event": [],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/workouts?limit=30"
+          },
+          "response": []
+        },
+        {
+          "name": "Registrar treino (setDetails)",
+          "event": [],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"workoutType\": \"A\",\n  \"weekNumber\": 2,\n  \"durationSeconds\": 1560,\n  \"clientId\": \"{{clientId}}\",\n  \"setDetails\": [\n    {\n      \"exerciseId\": \"wall-sit\",\n      \"setNumber\": 1,\n      \"weightKg\": 0,\n      \"reps\": 12,\n      \"durationSeconds\": 45\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{baseUrl}}/api/workouts"
+          },
+          "response": []
+        },
+        {
+          "name": "Registrar treino (completedSetsMap)",
+          "event": [],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"workoutType\": \"A\",\n  \"weekNumber\": 2,\n  \"completedSetsMap\": {\n    \"wall-sit\": [1, 2, 3, 4]\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{baseUrl}}/api/workouts"
+          },
+          "response": []
+        },
+        {
+          "name": "Buscar treino por ID",
+          "event": [],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/workouts/{{workoutId}}"
+          },
+          "response": []
+        },
+        {
+          "name": "Remover treino",
+          "event": [],
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{baseUrl}}/api/workouts/{{workoutId}}"
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Exercícios",
+      "item": [
+        {
+          "name": "Listar exercícios",
+          "event": [],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/exercises?includeArchived=false"
+          },
+          "response": []
+        },
+        {
+          "name": "Criar exercício",
+          "event": [],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id\": \"wall-sit-custom\",\n  \"name\": \"Wall Sit Custom\",\n  \"muscleGroup\": \"pernas\",\n  \"equipment\": \"nenhum\",\n  \"defaultSets\": 4,\n  \"defaultRepsOrTime\": \"30-45s\",\n  \"isIsometric\": true,\n  \"notes\": \"Isometria contra a parede\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{baseUrl}}/api/exercises"
+          },
+          "response": []
+        },
+        {
+          "name": "Buscar exercício",
+          "event": [],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/exercises/{{exerciseId}}"
+          },
+          "response": []
+        },
+        {
+          "name": "Atualizar exercício",
+          "event": [],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"defaultSets\": 5,\n  \"notes\": \"Aumentar 10s por semana\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{baseUrl}}/api/exercises/{{exerciseId}}"
+          },
+          "response": []
+        },
+        {
+          "name": "Arquivar exercício",
+          "event": [],
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{baseUrl}}/api/exercises/{{exerciseId}}"
+          },
+          "response": []
+        },
+        {
+          "name": "Substituir alternativas",
+          "event": [],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"alternativeIds\": [\"wall-sit\", \"agachamento-livre\"]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{baseUrl}}/api/exercises/{{exerciseId}}/alternatives"
+          },
+          "response": []
+        },
+        {
+          "name": "Último registro do exercício",
+          "event": [],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/exercises/{{exerciseId}}/last"
+          },
+          "response": []
+        }
+      ]
+    }
+  ]
+}
