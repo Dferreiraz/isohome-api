@@ -1,23 +1,48 @@
 {
   "name": "isohome-api",
-  "version": "1.0.0",
+  "version": "1.2.0",
   "description": "API back-end do projeto IsoHome (Node.js + Express + PostgreSQL)",
   "main": "src/server.js",
   "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
   "scripts": {
     "start": "node src/server.js",
-    "dev": "nodemon src/server.js"
+    "dev": "node --watch src/server.js",
+    "test": "node --test",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check ."
   },
-  "keywords": [],
-  "author": "",
-  "license": "ISC",
+  "keywords": [
+    "express",
+    "nodejs",
+    "postgresql",
+    "rest-api",
+    "offline-first",
+    "workout",
+    "isohome"
+  ],
+  "author": "Davi Ferreira",
+  "license": "MIT",
+  "repository": "https://github.com/Dferreiraz/isohome-api.git",
+  "homepage": "https://isohome-api.onrender.com",
+  "bugs": {
+    "url": "https://github.com/Dferreiraz/isohome-api/issues"
+  },
   "dependencies": {
     "cors": "^2.8.6",
     "dotenv": "^18.0.10",
     "express": "^5.3.0",
+    "express-rate-limit": "^8.7.6",
+    "helmet": "^9.0.0",
     "pg": "^8.23.1"
   },
   "devDependencies": {
-    "nodemon": "^3.1.14"
+    "@eslint/js": "^10.0.1",
+    "eslint": "^10.17.0",
+    "globals": "^17.15.1",
+    "prettier": "^3.10.3"
   }
 }
