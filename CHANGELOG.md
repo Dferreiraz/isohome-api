@@ -2,6 +2,21 @@
 
 Todas as mudanças relevantes deste projeto são documentadas neste arquivo.
 
+## [1.3.0] - 2026-12-26
+
+### Added
+
+- Swagger UI em `GET /docs` servindo `docs/openapi.yaml` (`swagger-ui-express` + `yaml`).
+- Testes de integração das rotas principais com Node Test Runner e stub do pool PostgreSQL (sem banco real).
+- Script `test:coverage` (`node --test --experimental-test-coverage`).
+- `.nvmrc` fixando Node 22 e `CONTRIBUTING.md` com fluxo local e padrão de commits.
+
+### Changed
+
+- `src/utils/validation.js` dividido em `src/utils/parsers.js`, `src/utils/workoutValidation.js` e `src/utils/exerciseValidation.js`.
+- Criação do app Express extraída para `src/app.js`, mantendo `src/server.js` como bootstrap.
+- `docs/openapi.yaml` atualizado para a versão `1.3.0` e `README.md` com link para o Swagger UI em produção.
+
 ## [1.2.0] - 2026-12-23
 
 ### Added

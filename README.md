@@ -9,6 +9,9 @@
   <a href="https://isohome-api.onrender.com/health">
     <img src="https://img.shields.io/badge/health-check-success?style=for-the-badge" alt="Health Check"/>
   </a>
+  <a href="https://isohome-api.onrender.com/docs">
+    <img src="https://img.shields.io/badge/docs-Swagger%20UI-85EA2D?style=for-the-badge&logo=swagger&logoColor=black" alt="Swagger UI"/>
+  </a>
   <img src="https://img.shields.io/badge/license-MIT-green?style=for-the-badge" alt="Licença MIT"/>
   <img src="https://img.shields.io/badge/Node.js-339933?style=for-the-badge&logo=nodedotjs&logoColor=white" alt="Node.js"/>
   <img src="https://img.shields.io/badge/Express-000000?style=for-the-badge&logo=express&logoColor=white" alt="Express"/>
@@ -38,6 +41,7 @@ O projeto foi desenvolvido com foco no aprofundamento de conhecimentos em desenv
 ### 🌐 Produção
 
 - **API:** https://isohome-api.onrender.com
+- **Documentação interativa (Swagger UI):** [https://isohome-api.onrender.com/docs](https://isohome-api.onrender.com/docs)
 - **Health check:** https://isohome-api.onrender.com/health
 
 ### 📱 Integração com o isohome-app
@@ -78,7 +82,7 @@ Endpoint dedicado à verificação do funcionamento da API e da conectividade co
 
 ### Back-End
 
-- [Node.js](https://nodejs.org/) — Ambiente de execução JavaScript.
+- [Node.js 22](https://nodejs.org/) — Ambiente de execução JavaScript (versão fixada em `.nvmrc`).
 - [Express 5](https://expressjs.com/) — Framework para construção da API REST.
 
 ### Banco de dados
@@ -92,9 +96,9 @@ Endpoint dedicado à verificação do funcionamento da API e da conectividade co
 - [Helmet](https://helmetjs.github.io/) — Cabeçalhos HTTP de segurança.
 - [express-rate-limit](https://express-rate-limit.mintlify.app/) — Limitação de requisições por IP.
 - [dotenv](https://github.com/motdotla/dotenv) — Gerenciamento de variáveis de ambiente.
-- [Nodemon](https://nodemon.io/) — Reinicialização automática do servidor durante o desenvolvimento.
+- [Swagger UI Express](https://github.com/scottie1984/swagger-ui-express) + [yaml](https://eemeli.org/yaml/) — Documentação interativa em `/docs` a partir de `docs/openapi.yaml`.
 - [ESLint](https://eslint.org/) + [Prettier](https://prettier.io/) — Lint e formatação.
-- [Node Test Runner](https://nodejs.org/api/test.html) — Testes automatizados com `node --test`.
+- [Node Test Runner](https://nodejs.org/api/test.html) — Testes unitários e de integração com `node --test` e cobertura.
 
 ---
 
@@ -105,11 +109,13 @@ A IsoHome API utiliza uma organização em camadas para separar as responsabilid
 A estrutura contempla os seguintes componentes:
 
 - **Config:** configuração e gerenciamento da conexão com o banco de dados e das variáveis de ambiente.
+- **App/Bootstrap:** `src/app.js` monta o Express (middlewares, Swagger UI e rotas); `src/server.js` valida o ambiente e inicia o servidor.
 - **Controllers:** orquestração das requisições e gerenciamento das respostas HTTP.
 - **Repositories:** acesso ao banco, concentrando as queries SQL e as transações.
 - **Middlewares:** tratamento centralizado de erros.
-- **Utils:** validação e normalização de payloads.
+- **Utils:** helpers genéricos de parsing (`parsers.js`) e validações de domínio (`workoutValidation.js`, `exerciseValidation.js`).
 - **Routes:** definição e organização dos endpoints da API.
+- **Testes:** unitários da validação e de integração das rotas com stub do pool PostgreSQL (sem banco real).
 - **SQL:** scripts responsáveis pela estruturação do banco de dados.
 
 ### Estrutura do projeto
@@ -140,16 +146,22 @@ isohome-api/
 │   │   ├── exerciseRoutes.js
 │   │   └── workoutRoutes.js
 │   ├── utils/
-│   │   └── validation.js
+│   │   ├── exerciseValidation.js
+│   │   ├── parsers.js
+│   │   └── workoutValidation.js
+│   ├── app.js
 │   └── server.js
 ├── test/
+│   ├── api.integration.test.js
 │   └── exerciseController.test.js
 ├── .editorconfig
 ├── .env.example
 ├── .gitignore
+├── .nvmrc
 ├── .prettierignore
 ├── .prettierrc
 ├── CHANGELOG.md
+├── CONTRIBUTING.md
 ├── eslint.config.js
 ├── LICENSE
 └── package.json
@@ -164,6 +176,7 @@ A API disponibiliza endpoints para consulta e gerenciamento do estado do ciclo d
 | Método | Endpoint | Descrição |
 |:---:|---|---|
 | `GET` | `/health` | Verifica o funcionamento da API e a conexão com o banco. |
+| `GET` | `/docs` | Swagger UI com a especificação OpenAPI. |
 | `GET` | `/api/state` | Consulta o estado atual do ciclo de treinamento. |
 | `PATCH` | `/api/state/week` | Atualiza a semana atual do ciclo (1 a 12). |
 | `GET` | `/api/workouts` | Consulta o histórico de sessões. |
@@ -374,6 +387,7 @@ Todas as respostas de erro retornam JSON no formato:
 
 ### Testando a API (Postman / OpenAPI)
 
+- 🧪 **Swagger UI:** [https://isohome-api.onrender.com/docs](https://isohome-api.onrender.com/docs) — documentação interativa gerada a partir de `docs/openapi.yaml` (local: `http://localhost:3333/docs`).
 - 📬 [Coleção Postman](./docs/isohome-api.postman_collection.json) — Collection v2.1 com os endpoints principais. A variável `baseUrl` já vem com `https://isohome-api.onrender.com`; troque para `http://localhost:3333` para testar localmente.
 - 📘 [Especificação OpenAPI](./docs/openapi.yaml) — OpenAPI 3.0.3 com parâmetros, schemas de request/response e respostas de erro (`400`, `404`, `409`, `429`, `500`). Pode ser importada no Swagger Editor, Insomnia ou Postman.
 
@@ -393,7 +407,7 @@ curl "https://isohome-api.onrender.com/api/workouts?limit=10"
 
 ### Pré-requisitos
 
-- [Node.js](https://nodejs.org/) instalado.
+- [Node.js 22](https://nodejs.org/) instalado (versão fixada em `.nvmrc`; use `nvm use`).
 - [PostgreSQL](https://www.postgresql.org/) configurado.
 - npm para gerenciamento de dependências.
 
@@ -485,7 +499,9 @@ npm start
 Após iniciar o servidor, a API estará disponível em:
 
 - Local: `http://localhost:3333`
+- Swagger UI local: `http://localhost:3333/docs`
 - Produção: `https://isohome-api.onrender.com`
+- Swagger UI em produção: [https://isohome-api.onrender.com/docs](https://isohome-api.onrender.com/docs)
 
 Para verificar o funcionamento, acesse:
 
@@ -498,9 +514,11 @@ Para verificar o funcionamento, acesse:
 
 - **Lint:** `npm run lint` (ESLint flat config).
 - **Formatação:** `npm run format` / `npm run format:check` (Prettier).
-- **Testes:** `npm test` (Node Test Runner, arquivos em `test/`).
-- **CI:** `.github/workflows/ci.yml` roda lint, format check e testes em Node 22 a cada push/PR para `main`.
-- **Segurança:** `helmet`, `express-rate-limit` e CORS com allowlist opcional (`CORS_ORIGIN`).
+- **Testes:** `npm test` (Node Test Runner, arquivos em `test/` — unitários + integração com stub do pool, sem banco real).
+- **Cobertura:** `npm run test:coverage` (`node --test --experimental-test-coverage`).
+- **CI:** `.github/workflows/ci.yml` roda lint, format check, testes e cobertura em Node 22 a cada push/PR para `main`.
+- **Segurança:** `helmet` (com CSP compatível com o Swagger UI), `express-rate-limit` e CORS com allowlist opcional (`CORS_ORIGIN`).
+- **Contribuição:** veja [CONTRIBUTING.md](./CONTRIBUTING.md) para setup local e padrão de commits.
 
 ---
 
@@ -508,10 +526,10 @@ Para verificar o funcionamento, acesse:
 
 - [x] Métricas por série (carga, repetições e duração) e progressão de carga.
 - [x] CRUD de exercícios customizados e alternativas.
+- [x] OpenAPI/Swagger em `/docs` (Swagger UI + coleção Postman).
+- [x] Testes de integração das rotas com cobertura.
 - [ ] Migrações versionadas e seeds de exercícios.
-- [ ] OpenAPI/Swagger em `/docs`.
 - [ ] Autenticação para endpoints de escrita.
-- [ ] Testes de integração das rotas.
 
 ---
 

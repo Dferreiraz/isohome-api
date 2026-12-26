@@ -4,8 +4,8 @@ import {
   parseCreateExercisePayload,
   parseIncludeArchived,
   parseUpdateExercisePayload,
-  pickDefined,
-} from '../utils/validation.js'
+} from '../utils/exerciseValidation.js'
+import { pickDefined } from '../utils/parsers.js'
 import {
   archiveExercise,
   createExercise as createExerciseRecord,
