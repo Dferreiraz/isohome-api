@@ -1,7 +1,7 @@
 import {
   parseCreateWorkoutPayload,
   parseWeekNumber,
-} from '../utils/validation.js'
+} from '../utils/workoutValidation.js'
 import {
   getAppState,
   updateCurrentWeek,

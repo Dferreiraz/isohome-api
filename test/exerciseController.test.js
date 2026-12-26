@@ -1,12 +1,11 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
-  normalizeExerciseId,
-  parseOptionalInt,
-  parseOptionalBoolean,
-  parseIncludeArchived,
   normalizeAlternativeIds,
-} from '../src/utils/validation.js'
+  normalizeExerciseId,
+  parseIncludeArchived,
+} from '../src/utils/exerciseValidation.js'
+import { parseOptionalBoolean, parseOptionalInt } from '../src/utils/parsers.js'
 
 test('normalizeExerciseId aceita slug e UUID', () => {
   assert.equal(normalizeExerciseId('wall-sit'), 'wall-sit')
