@@ -10,6 +10,8 @@ import { env } from './config/env.js'
 import { errorHandler } from './middlewares/errorHandler.js'
 import workoutRoutes from './routes/workoutRoutes.js'
 import exerciseRoutes from './routes/exerciseRoutes.js'
+import authRoutes from './routes/authRoutes.js'
+import routineRoutes from './routes/routineRoutes.js'
 
 const openApiSpec = parseYaml(
   readFileSync(new URL('../docs/openapi.yaml', import.meta.url), 'utf8'),
@@ -74,7 +76,9 @@ app.use(
 
 // workoutRoutes primeiro: ele expõe GET /exercises/:exerciseId/last,
 // que deve ser resolvido antes de GET /exercises/:exerciseId.
+app.use('/api', authRoutes)
 app.use('/api', workoutRoutes)
 app.use('/api', exerciseRoutes)
+app.use('/api', routineRoutes)
 
 app.use(errorHandler)

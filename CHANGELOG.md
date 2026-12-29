@@ -2,6 +2,23 @@
 
 Todas as mudanças relevantes deste projeto são documentadas neste arquivo.
 
+## [1.4.0] - 2026-12-29
+
+### Added
+
+- Autenticação multiusuário opcional via JWT Bearer (`Authorization: Bearer <token>`) sem cookies, com senhas protegidas por `crypto.scrypt` + `timingSafeEqual`.
+- Endpoints `POST /api/auth/register`, `POST /api/auth/login` e `GET /api/auth/me`.
+- CRUD de rotinas personalizadas (`/api/routines`), incluindo `PUT /api/routines/:routineId/exercises` transacional e listagem com exercícios ordenados.
+- Tabelas `users`, `routines` e `routine_exercises`, além de `user_id` opcional em `workout_sessions` e `exercises`.
+- Variáveis de ambiente `JWT_SECRET` e `JWT_EXPIRES_IN` (padrão `30d`).
+- Testes de integração para autenticação, rotinas, isolamento por usuário e compatibilidade das chamadas anônimas.
+
+### Changed
+
+- `optionalAuth` aplicado às rotas de treinos, exercícios e rotinas; operações autenticadas associam `user_id` sem quebrar os contratos anônimos da v1.3.0.
+- `docs/openapi.yaml` atualizado para `1.4.0` com `bearerAuth`, rotas de autenticação e rotinas.
+- `README.md` e `.env.example` documentam autenticação, rotinas e configuração do JWT.
+
 ## [1.3.0] - 2026-12-26
 
 ### Added

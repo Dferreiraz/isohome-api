@@ -1,6 +1,6 @@
 {
   "name": "isohome-api",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "description": "API back-end do projeto IsoHome (Node.js + Express + PostgreSQL)",
   "main": "src/server.js",
   "type": "module",

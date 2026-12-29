@@ -19,7 +19,12 @@ export async function getExercises(req, res, next) {
   const includeArchived = parseIncludeArchived(req.query)
 
   try {
-    return res.json(await listExercises({ includeArchived }))
+    return res.json(
+      await listExercises({
+        includeArchived,
+        userId: req.user?.id ?? null,
+      }),
+    )
   } catch (error) {
     return next(error)
   }
@@ -33,7 +38,7 @@ export async function getExerciseById(req, res, next) {
   }
 
   try {
-    const exercise = await findExerciseById(exerciseId)
+    const exercise = await findExerciseById(exerciseId, req.user?.id ?? null)
 
     if (!exercise) {
       return res.status(404).json({ error: 'Exercício não encontrado' })
@@ -53,7 +58,10 @@ export async function createExercise(req, res, next) {
   }
 
   try {
-    const exercise = await createExerciseRecord(parsed.value)
+    const exercise = await createExerciseRecord(
+      parsed.value,
+      req.user?.id ?? null,
+    )
 
     if (!exercise) {
       return res
@@ -81,7 +89,11 @@ export async function updateExercise(req, res, next) {
   }
 
   try {
-    const exercise = await updateExerciseRecord(exerciseId, parsed.value)
+    const exercise = await updateExerciseRecord(
+      exerciseId,
+      parsed.value,
+      req.user?.id ?? null,
+    )
 
     if (!exercise) {
       return res.status(404).json({ error: 'Exercício não encontrado' })
@@ -102,7 +114,7 @@ export async function deleteExercise(req, res, next) {
 
   try {
     // Soft delete: preserva o histórico em set_logs (exercise_id é TEXT).
-    const archived = await archiveExercise(exerciseId)
+    const archived = await archiveExercise(exerciseId, req.user?.id ?? null)
 
     if (!archived) {
       return res.status(404).json({ error: 'Exercício não encontrado' })
@@ -139,7 +151,11 @@ export async function replaceExerciseAlternatives(req, res, next) {
   }
 
   try {
-    const result = await replaceAlternatives(exerciseId, normalized.ids)
+    const result = await replaceAlternatives(
+      exerciseId,
+      normalized.ids,
+      req.user?.id ?? null,
+    )
 
     if (result.status === 'not_found') {
       return res.status(404).json({ error: 'Exercício não encontrado' })
