@@ -15,20 +15,25 @@ export async function updateCurrentWeek(weekNumber) {
   return result.rows[0]
 }
 
-export async function listWorkouts(limit) {
+export async function listWorkouts(limit, userId = null) {
   const result = await pool.query(
-    'SELECT id, workout_type, week_number, total_sets, duration_seconds, completed_at FROM workout_sessions ORDER BY id DESC LIMIT $1',
-    [limit],
+    `SELECT id, workout_type, week_number, total_sets, duration_seconds, completed_at, user_id
+     FROM workout_sessions
+     WHERE user_id IS NULL OR user_id = $2::uuid
+     ORDER BY id DESC
+     LIMIT $1`,
+    [limit, userId],
   )
   return result.rows
 }
 
-export async function findWorkoutById(id) {
+export async function findWorkoutById(id, userId = null) {
   const result = await pool.query(
-    `SELECT id, workout_type, week_number, total_sets, duration_seconds, completed_at, client_id
+    `SELECT id, workout_type, week_number, total_sets, duration_seconds, completed_at, client_id, user_id
      FROM workout_sessions
-     WHERE id = $1`,
-    [id],
+     WHERE id = $1
+       AND (user_id IS NULL OR user_id = $2::uuid)`,
+    [id, userId],
   )
   return result.rows[0] || null
 }
@@ -51,6 +56,7 @@ export async function saveWorkoutSession({
   durationSeconds,
   completedAt,
   clientId,
+  userId = null,
   setEntries,
 }) {
   let client = null
@@ -60,11 +66,19 @@ export async function saveWorkoutSession({
     await client.query('BEGIN')
 
     const sessionResult = await client.query(
-      `INSERT INTO workout_sessions (workout_type, week_number, total_sets, duration_seconds, completed_at, client_id)
-       VALUES ($1, $2, $3, $4, COALESCE($5::timestamptz, NOW()), $6)
+      `INSERT INTO workout_sessions (workout_type, week_number, total_sets, duration_seconds, completed_at, client_id, user_id)
+       VALUES ($1, $2, $3, $4, COALESCE($5::timestamptz, NOW()), $6, $7)
        ON CONFLICT (client_id) DO NOTHING
-       RETURNING id, workout_type, week_number, total_sets, duration_seconds, completed_at, client_id`,
-      [workoutType, week, totalSets, durationSeconds, completedAt, clientId],
+       RETURNING id, workout_type, week_number, total_sets, duration_seconds, completed_at, client_id, user_id`,
+      [
+        workoutType,
+        week,
+        totalSets,
+        durationSeconds,
+        completedAt,
+        clientId,
+        userId,
+      ],
     )
 
     const session = sessionResult.rows[0]
@@ -72,7 +86,7 @@ export async function saveWorkoutSession({
     if (!session) {
       // Reenvio do mesmo client_id: retorna a sessão existente sem duplicar set_logs.
       const existingResult = await client.query(
-        `SELECT id, workout_type, week_number, total_sets, duration_seconds, completed_at, client_id
+        `SELECT id, workout_type, week_number, total_sets, duration_seconds, completed_at, client_id, user_id
          FROM workout_sessions
          WHERE client_id = $1`,
         [clientId],
@@ -145,15 +159,18 @@ export async function resetWorkouts() {
   }
 }
 
-export async function deleteWorkoutById(id) {
+export async function deleteWorkoutById(id, userId = null) {
   const result = await pool.query(
-    'DELETE FROM workout_sessions WHERE id = $1 RETURNING id',
-    [id],
+    `DELETE FROM workout_sessions
+     WHERE id = $1
+       AND (user_id IS NULL OR user_id = $2::uuid)
+     RETURNING id`,
+    [id, userId],
   )
   return result.rowCount > 0
 }
 
-export async function findLastExerciseLog(exerciseId) {
+export async function findLastExerciseLog(exerciseId, userId = null) {
   const result = await pool.query(
     `SELECT sl.id,
             sl.session_id,
@@ -167,9 +184,10 @@ export async function findLastExerciseLog(exerciseId) {
      FROM set_logs sl
      JOIN workout_sessions ws ON ws.id = sl.session_id
      WHERE sl.exercise_id = $1
+       AND (ws.user_id IS NULL OR ws.user_id = $2::uuid)
      ORDER BY ws.completed_at DESC, sl.id DESC
      LIMIT 1`,
-    [exerciseId],
+    [exerciseId, userId],
   )
   return result.rows[0] || null
 }

@@ -23,13 +23,14 @@ async function fetchAlternatives(exerciseId, client = pool) {
   return result.rows
 }
 
-export async function listExercises({ includeArchived }) {
+export async function listExercises({ includeArchived, userId = null }) {
   const exercisesResult = await pool.query(
     `SELECT *
      FROM exercises
-     WHERE $1::boolean OR COALESCE(is_archived, false) = false
+     WHERE ($1::boolean OR COALESCE(is_archived, false) = false)
+       AND (user_id IS NULL OR user_id = $2::uuid)
      ORDER BY name ASC, id ASC`,
-    [includeArchived],
+    [includeArchived, userId],
   )
 
   const alternativesResult = await pool.query(
@@ -53,10 +54,14 @@ export async function listExercises({ includeArchived }) {
   }))
 }
 
-export async function findExerciseById(exerciseId) {
-  const result = await pool.query('SELECT * FROM exercises WHERE id = $1', [
-    exerciseId,
-  ])
+export async function findExerciseById(exerciseId, userId = null) {
+  const result = await pool.query(
+    `SELECT *
+     FROM exercises
+     WHERE id = $1
+       AND (user_id IS NULL OR user_id = $2::uuid)`,
+    [exerciseId, userId],
+  )
 
   if (result.rowCount === 0) return null
 
@@ -64,11 +69,11 @@ export async function findExerciseById(exerciseId) {
   return { ...result.rows[0], alternatives }
 }
 
-export async function createExercise(data) {
+export async function createExercise(data, userId = null) {
   const result = await pool.query(
     `INSERT INTO exercises
-       (id, name, muscle_group, equipment, default_sets, default_reps_or_time, is_isometric, is_archived, notes)
-     VALUES ($1, $2, $3, $4, $5, $6, COALESCE($7, false), COALESCE($8, false), $9)
+       (id, name, muscle_group, equipment, default_sets, default_reps_or_time, is_isometric, is_archived, notes, user_id)
+     VALUES ($1, $2, $3, $4, $5, $6, COALESCE($7, false), COALESCE($8, false), $9, $10)
      ON CONFLICT (id) DO NOTHING
      RETURNING *`,
     [
@@ -81,6 +86,7 @@ export async function createExercise(data) {
       data.is_isometric,
       data.is_archived,
       data.notes,
+      userId,
     ],
   )
 
@@ -89,7 +95,7 @@ export async function createExercise(data) {
   return { ...result.rows[0], alternatives: [] }
 }
 
-export async function updateExercise(exerciseId, fields) {
+export async function updateExercise(exerciseId, fields, userId = null) {
   const entries = Object.entries(fields).filter(([column]) =>
     ALLOWED_UPDATE_COLUMNS.has(column),
   )
@@ -102,11 +108,15 @@ export async function updateExercise(exerciseId, fields) {
     return `${column} = $${values.length}`
   })
   values.push(exerciseId)
+  const idPlaceholder = values.length
+  values.push(userId)
+  const userPlaceholder = values.length
 
   const result = await pool.query(
     `UPDATE exercises
      SET ${assignments.join(', ')}, updated_at = NOW()
-     WHERE id = $${values.length}
+     WHERE id = $${idPlaceholder}
+       AND (user_id IS NULL OR user_id = $${userPlaceholder}::uuid)
      RETURNING *`,
     values,
   )
@@ -117,18 +127,23 @@ export async function updateExercise(exerciseId, fields) {
   return { ...result.rows[0], alternatives }
 }
 
-export async function archiveExercise(exerciseId) {
+export async function archiveExercise(exerciseId, userId = null) {
   const result = await pool.query(
     `UPDATE exercises
      SET is_archived = true, updated_at = NOW()
      WHERE id = $1
+       AND (user_id IS NULL OR user_id = $2::uuid)
      RETURNING id`,
-    [exerciseId],
+    [exerciseId, userId],
   )
   return result.rowCount > 0
 }
 
-export async function replaceAlternatives(exerciseId, alternativeIds) {
+export async function replaceAlternatives(
+  exerciseId,
+  alternativeIds,
+  userId = null,
+) {
   let client = null
 
   try {
@@ -136,8 +151,11 @@ export async function replaceAlternatives(exerciseId, alternativeIds) {
     await client.query('BEGIN')
 
     const exerciseResult = await client.query(
-      'SELECT id FROM exercises WHERE id = $1',
-      [exerciseId],
+      `SELECT id
+       FROM exercises
+       WHERE id = $1
+         AND (user_id IS NULL OR user_id = $2::uuid)`,
+      [exerciseId, userId],
     )
 
     if (exerciseResult.rowCount === 0) {
@@ -147,8 +165,11 @@ export async function replaceAlternatives(exerciseId, alternativeIds) {
 
     if (alternativeIds.length > 0) {
       const foundResult = await client.query(
-        'SELECT id FROM exercises WHERE id = ANY($1::text[])',
-        [alternativeIds],
+        `SELECT id
+         FROM exercises
+         WHERE id = ANY($1::text[])
+           AND (user_id IS NULL OR user_id = $2::uuid)`,
+        [alternativeIds, userId],
       )
       const found = new Set(foundResult.rows.map((row) => row.id))
       const missing = alternativeIds.filter((id) => !found.has(id))

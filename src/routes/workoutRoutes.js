@@ -9,8 +9,11 @@ import {
   resetWorkouts,
   getLastExerciseLog,
 } from '../controllers/workoutController.js'
+import { optionalAuth } from '../middlewares/auth.js'
 
 const router = Router()
+
+router.use(optionalAuth)
 
 router.get('/state', getState)
 router.patch('/state/week', updateWeek)

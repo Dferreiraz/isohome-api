@@ -1,10 +1,12 @@
 openapi: 3.0.3
 info:
   title: IsoHome API
-  version: 1.3.0
+  version: 1.4.0
   description: |
     API REST do projeto IsoHome para gerenciamento de treinos, sessões,
-    exercícios customizados e histórico de atividades.
+    exercícios customizados, rotinas e histórico de atividades. A autenticação
+    JWT é opcional para endpoints existentes e obrigatória apenas nos recursos
+    por usuário (ex.: `/api/auth/me` e rotinas autenticadas).
   license:
     name: MIT
     url: https://github.com/Dferreiraz/isohome-api/blob/main/LICENSE
@@ -18,6 +20,11 @@ tags:
   - name: Ciclo
   - name: Treinos
   - name: Exercícios
+  - name: Autenticação
+  - name: Rotinas
+security:
+  - {}
+  - bearerAuth: []
 paths:
   /health:
     get:
@@ -30,6 +37,75 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Health'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+  /api/auth/register:
+    post:
+      tags: [Autenticação]
+      summary: Cadastra um usuário
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterInput'
+      responses:
+        '201':
+          description: Usuário criado com token JWT
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+  /api/auth/login:
+    post:
+      tags: [Autenticação]
+      summary: Autentica um usuário e retorna um token JWT
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginInput'
+      responses:
+        '200':
+          description: Login realizado com token JWT
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+  /api/auth/me:
+    get:
+      tags: [Autenticação]
+      summary: Retorna o usuário autenticado
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Usuário autenticado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthUser'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
         '429':
           $ref: '#/components/responses/TooManyRequests'
         '500':
@@ -328,6 +404,143 @@ paths:
           $ref: '#/components/responses/TooManyRequests'
         '500':
           $ref: '#/components/responses/InternalServerError'
+  /api/routines:
+    get:
+      tags: [Rotinas]
+      summary: Lista rotinas ativas
+      description: |
+        Com token válido, lista apenas as rotinas do usuário autenticado.
+        Sem token, lista rotinas anônimas (`user_id` nulo).
+      parameters:
+        - name: includeArchived
+          in: query
+          description: Inclui rotinas arquivadas (soft delete).
+          schema:
+            type: boolean
+            default: false
+      responses:
+        '200':
+          description: Lista de rotinas com exercícios ordenados
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Routine'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+    post:
+      tags: [Rotinas]
+      summary: Cria uma rotina
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RoutineInput'
+      responses:
+        '201':
+          description: Rotina criada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Routine'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+  /api/routines/{routineId}:
+    parameters:
+      - $ref: '#/components/parameters/RoutineId'
+    get:
+      tags: [Rotinas]
+      summary: Consulta uma rotina com seus exercícios
+      responses:
+        '200':
+          description: Rotina encontrada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Routine'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+    patch:
+      tags: [Rotinas]
+      summary: Atualiza parcialmente uma rotina
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RoutineUpdate'
+      responses:
+        '200':
+          description: Rotina atualizada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Routine'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+    delete:
+      tags: [Rotinas]
+      summary: Arquiva uma rotina (soft delete)
+      responses:
+        '204':
+          description: Rotina arquivada
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+  /api/routines/{routineId}/exercises:
+    parameters:
+      - $ref: '#/components/parameters/RoutineId'
+    put:
+      tags: [Rotinas]
+      summary: Substitui transacionalmente a lista ordenada de exercícios
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RoutineExercisesInput'
+      responses:
+        '200':
+          description: Rotina com exercícios atualizados
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Routine'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
   /api/reset:
     post:
       tags: [Ciclo]
@@ -357,9 +570,23 @@ components:
       schema:
         type: string
         example: wall-sit
+    RoutineId:
+      name: routineId
+      in: path
+      required: true
+      description: Slug ou UUID da rotina.
+      schema:
+        type: string
+        example: treino-a
   responses:
     BadRequest:
       description: Payload ou identificador inválido
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Unauthorized:
+      description: Token ausente ou inválido
       content:
         application/json:
           schema:
@@ -388,6 +615,11 @@ components:
         application/json:
           schema:
             $ref: '#/components/schemas/Error'
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
   schemas:
     Error:
       type: object
@@ -515,6 +747,10 @@ components:
           type: string
           format: uuid
           nullable: true
+        user_id:
+          type: string
+          format: uuid
+          nullable: true
     WorkoutSessionDetail:
       allOf:
         - $ref: '#/components/schemas/WorkoutSession'
@@ -556,6 +792,10 @@ components:
           type: boolean
         notes:
           type: string
+          nullable: true
+        user_id:
+          type: string
+          format: uuid
           nullable: true
         created_at:
           type: string
@@ -659,3 +899,169 @@ components:
           format: date-time
         week_number:
           type: integer
+    AuthUser:
+      type: object
+      required: [id, email]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+          nullable: true
+        email:
+          type: string
+          format: email
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+    AuthResponse:
+      type: object
+      required: [token, user]
+      properties:
+        token:
+          type: string
+          description: Token JWT (Bearer).
+        user:
+          $ref: '#/components/schemas/AuthUser'
+    RegisterInput:
+      type: object
+      required: [email, password]
+      properties:
+        email:
+          type: string
+          format: email
+          example: alice@example.com
+        password:
+          type: string
+          minLength: 6
+          example: secret123
+        name:
+          type: string
+          nullable: true
+          example: Alice
+    LoginInput:
+      type: object
+      required: [email, password]
+      properties:
+        email:
+          type: string
+          format: email
+          example: alice@example.com
+        password:
+          type: string
+          example: secret123
+    RoutineExerciseInput:
+      type: object
+      required: [exerciseId]
+      properties:
+        exerciseId:
+          type: string
+          example: wall-sit
+        sortOrder:
+          type: integer
+          minimum: 0
+          description: Ordem do exercício na rotina (padrão = posição no array).
+        sets:
+          type: integer
+          minimum: 0
+          nullable: true
+        repsOrTime:
+          type: string
+          nullable: true
+          example: 30-45s
+    RoutineExercise:
+      type: object
+      properties:
+        exercise_id:
+          type: string
+        name:
+          type: string
+        sort_order:
+          type: integer
+        sets:
+          type: integer
+          nullable: true
+        reps_or_time:
+          type: string
+          nullable: true
+    Routine:
+      type: object
+      properties:
+        id:
+          type: string
+        user_id:
+          type: string
+          format: uuid
+          nullable: true
+        name:
+          type: string
+        description:
+          type: string
+          nullable: true
+        sort_order:
+          type: integer
+        is_archived:
+          type: boolean
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+        exercises:
+          type: array
+          items:
+            $ref: '#/components/schemas/RoutineExercise'
+    RoutineInput:
+      type: object
+      required: [name]
+      properties:
+        id:
+          type: string
+          description: Slug ou UUID opcional; gerado automaticamente se ausente.
+          example: treino-a
+        name:
+          type: string
+          example: Treino A
+        description:
+          type: string
+          nullable: true
+        sortOrder:
+          type: integer
+          minimum: 0
+        isArchived:
+          type: boolean
+        exercises:
+          type: array
+          items:
+            oneOf:
+              - type: string
+              - $ref: '#/components/schemas/RoutineExerciseInput'
+    RoutineUpdate:
+      type: object
+      minProperties: 1
+      properties:
+        name:
+          type: string
+        description:
+          type: string
+          nullable: true
+        sortOrder:
+          type: integer
+          minimum: 0
+        isArchived:
+          type: boolean
+    RoutineExercisesInput:
+      type: object
+      required: [exercises]
+      properties:
+        exercises:
+          type: array
+          items:
+            oneOf:
+              - type: string
+              - $ref: '#/components/schemas/RoutineExerciseInput'

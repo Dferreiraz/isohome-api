@@ -72,6 +72,14 @@ Utilização de transações SQL para garantir a consistência durante o registr
 
 Remoção de sessões de treinamento, com exclusão automática dos registros relacionados por meio de `ON DELETE CASCADE`.
 
+### 🔐 Autenticação opcional (v1.4)
+
+Cadastro, login e consulta do usuário autenticado via JWT Bearer (`Authorization: Bearer <token>`), sem cookies. As senhas usam `crypto.scrypt` com comparação em tempo constante (`timingSafeEqual`). O token é obrigatório apenas em `/api/auth/me` e nos recursos por usuário; os endpoints existentes continuam funcionando sem token, preservando a compatibilidade com a v1.3.0.
+
+### 🏋️ Rotinas personalizadas (v1.4)
+
+CRUD de rotinas (`/api/routines`) com lista ordenada de exercícios, soft delete (`is_archived`) e substituição transacional da lista via `PUT /api/routines/:routineId/exercises`. Quando autenticado, cada rotina fica associada ao `user_id` do token; sem token, as rotinas são anônimas (`user_id` nulo).
+
 ### ❤️ Healthcheck
 
 Endpoint dedicado à verificação do funcionamento da API e da conectividade com o banco de dados PostgreSQL.
@@ -96,6 +104,7 @@ Endpoint dedicado à verificação do funcionamento da API e da conectividade co
 - [Helmet](https://helmetjs.github.io/) — Cabeçalhos HTTP de segurança.
 - [express-rate-limit](https://express-rate-limit.mintlify.app/) — Limitação de requisições por IP.
 - [dotenv](https://github.com/motdotla/dotenv) — Gerenciamento de variáveis de ambiente.
+- [Node.js crypto](https://nodejs.org/api/crypto.html) — Hash de senhas com `scrypt` e JWT HS256 com `timingSafeEqual`.
 - [Swagger UI Express](https://github.com/scottie1984/swagger-ui-express) + [yaml](https://eemeli.org/yaml/) — Documentação interativa em `/docs` a partir de `docs/openapi.yaml`.
 - [ESLint](https://eslint.org/) + [Prettier](https://prettier.io/) — Lint e formatação.
 - [Node Test Runner](https://nodejs.org/api/test.html) — Testes unitários e de integração com `node --test` e cobertura.
@@ -112,8 +121,8 @@ A estrutura contempla os seguintes componentes:
 - **App/Bootstrap:** `src/app.js` monta o Express (middlewares, Swagger UI e rotas); `src/server.js` valida o ambiente e inicia o servidor.
 - **Controllers:** orquestração das requisições e gerenciamento das respostas HTTP.
 - **Repositories:** acesso ao banco, concentrando as queries SQL e as transações.
-- **Middlewares:** tratamento centralizado de erros.
-- **Utils:** helpers genéricos de parsing (`parsers.js`) e validações de domínio (`workoutValidation.js`, `exerciseValidation.js`).
+- **Middlewares:** autenticação opcional/obrigatória (`auth.js`) e tratamento centralizado de erros.
+- **Utils:** helpers genéricos de parsing (`parsers.js`), validações de domínio (`workoutValidation.js`, `exerciseValidation.js`, `routineValidation.js`, `authValidation.js`), hash de senhas (`password.js`) e JWT (`jwt.js`).
 - **Routes:** definição e organização dos endpoints da API.
 - **Testes:** unitários da validação e de integração das rotas com stub do pool PostgreSQL (sem banco real).
 - **SQL:** scripts responsáveis pela estruturação do banco de dados.
@@ -135,24 +144,36 @@ isohome-api/
 │   │   ├── db.js
 │   │   └── env.js
 │   ├── controllers/
+│   │   ├── authController.js
 │   │   ├── exerciseController.js
+│   │   ├── routineController.js
 │   │   └── workoutController.js
 │   ├── middlewares/
+│   │   ├── auth.js
 │   │   └── errorHandler.js
 │   ├── repositories/
 │   │   ├── exerciseRepository.js
+│   │   ├── routineRepository.js
+│   │   ├── userRepository.js
 │   │   └── workoutRepository.js
 │   ├── routes/
+│   │   ├── authRoutes.js
 │   │   ├── exerciseRoutes.js
+│   │   ├── routineRoutes.js
 │   │   └── workoutRoutes.js
 │   ├── utils/
+│   │   ├── authValidation.js
 │   │   ├── exerciseValidation.js
+│   │   ├── jwt.js
 │   │   ├── parsers.js
+│   │   ├── password.js
+│   │   ├── routineValidation.js
 │   │   └── workoutValidation.js
 │   ├── app.js
 │   └── server.js
 ├── test/
 │   ├── api.integration.test.js
+│   ├── authUtils.test.js
 │   └── exerciseController.test.js
 ├── .editorconfig
 ├── .env.example
@@ -190,6 +211,15 @@ A API disponibiliza endpoints para consulta e gerenciamento do estado do ciclo d
 | `DELETE` | `/api/exercises/:exerciseId` | Arquiva um exercício (soft delete). |
 | `PUT` | `/api/exercises/:exerciseId/alternatives` | Substitui a lista de alternativas do exercício. |
 | `GET` | `/api/exercises/:exerciseId/last` | Consulta o último registro de um exercício (progressão de carga). |
+| `POST` | `/api/auth/register` | Cadastra usuário e retorna `{ token, user }`. |
+| `POST` | `/api/auth/login` | Autentica usuário e retorna `{ token, user }`. |
+| `GET` | `/api/auth/me` | Retorna o usuário autenticado (exige Bearer token). |
+| `GET` | `/api/routines` | Lista rotinas ativas (`?includeArchived=true` inclui arquivadas) com exercícios ordenados. |
+| `POST` | `/api/routines` | Cria uma rotina, opcionalmente com exercícios. |
+| `GET` | `/api/routines/:routineId` | Consulta uma rotina com seus exercícios. |
+| `PATCH` | `/api/routines/:routineId` | Atualiza parcialmente uma rotina. |
+| `DELETE` | `/api/routines/:routineId` | Arquiva uma rotina (soft delete). |
+| `PUT` | `/api/routines/:routineId/exercises` | Substitui transacionalmente a lista ordenada de exercícios. |
 
 ### Exemplos de requisições
 
@@ -294,6 +324,60 @@ A API disponibiliza endpoints para consulta e gerenciamento do estado do ciclo d
 
 `GET /api/exercises?includeArchived=true`
 
+**Cadastro de usuário (v1.4)**
+
+`POST /api/auth/register`
+
+```json
+{
+  "name": "Alice",
+  "email": "alice@example.com",
+  "password": "secret123"
+}
+```
+
+**Login**
+
+`POST /api/auth/login`
+
+```json
+{
+  "email": "alice@example.com",
+  "password": "secret123"
+}
+```
+
+Ambos retornam `{ "token": "<jwt>", "user": { "id": "...", "name": "...", "email": "..." } }`. Envie o token nas rotas autenticadas com `Authorization: Bearer <jwt>`.
+
+**Criação de rotina personalizada (v1.4)**
+
+`POST /api/routines` (com ou sem `Authorization`)
+
+```json
+{
+  "id": "treino-a",
+  "name": "Treino A",
+  "description": "Foco em pernas",
+  "exercises": [
+    { "exerciseId": "wall-sit", "sets": 4, "repsOrTime": "30-45s" },
+    "agachamento-livre"
+  ]
+}
+```
+
+**Substituição ordenada dos exercícios da rotina**
+
+`PUT /api/routines/treino-a/exercises`
+
+```json
+{
+  "exercises": [
+    { "exerciseId": "wall-sit", "sortOrder": 0, "sets": 4 },
+    { "exerciseId": "leg-press", "sortOrder": 1, "sets": 3, "repsOrTime": "8-12" }
+  ]
+}
+```
+
 ### Exemplos de resposta
 
 **Sessão criada** (`POST /api/workouts` → `201`)
@@ -380,8 +464,9 @@ Todas as respostas de erro retornam JSON no formato:
 | Status | Quando ocorre |
 |:---:|---|
 | `400` | Payload ou ID inválido, ou campo obrigatório ausente. |
+| `401` | Token ausente/inválido ou credenciais inválidas no login. |
 | `404` | Recurso não encontrado. |
-| `409` | Conflito (ex.: `id` de exercício já cadastrado). |
+| `409` | Conflito (ex.: `id` de exercício/rotina ou e-mail já cadastrado). |
 | `429` | Limite de requisições excedido (rate limit). |
 | `500` | Erro interno inesperado (middleware global). |
 
@@ -426,7 +511,52 @@ npm install
 
 ### 3. Configure o banco de dados
 
-Execute o script `sql/schema.sql` no PostgreSQL para criar a estrutura necessária.
+Execute o script `sql/schema.sql` no PostgreSQL para criar a estrutura necessária. Ele é idempotente e pode ser executado novamente em bancos existentes.
+
+Para atualizar um banco já existente no Neon com a estrutura da v1.4 (usuários, autenticação, rotinas e vínculo opcional de usuário em treinos/exercícios):
+
+```sql
+-- v1.4: autenticação multiusuário e rotinas personalizadas.
+CREATE TABLE IF NOT EXISTS users (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  name TEXT,
+  email TEXT UNIQUE NOT NULL,
+  password_hash TEXT NOT NULL,
+  created_at TIMESTAMPTZ DEFAULT NOW(),
+  updated_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+ALTER TABLE workout_sessions
+  ADD COLUMN IF NOT EXISTS user_id UUID REFERENCES users (id) ON DELETE SET NULL;
+ALTER TABLE exercises
+  ADD COLUMN IF NOT EXISTS user_id UUID REFERENCES users (id) ON DELETE SET NULL;
+
+CREATE INDEX IF NOT EXISTS workout_sessions_user_id_idx ON workout_sessions (user_id);
+CREATE INDEX IF NOT EXISTS exercises_user_id_idx ON exercises (user_id);
+
+CREATE TABLE IF NOT EXISTS routines (
+  id TEXT PRIMARY KEY,
+  user_id UUID REFERENCES users (id) ON DELETE CASCADE,
+  name TEXT NOT NULL,
+  description TEXT,
+  sort_order INTEGER DEFAULT 0,
+  is_archived BOOLEAN DEFAULT FALSE,
+  created_at TIMESTAMPTZ DEFAULT NOW(),
+  updated_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS routine_exercises (
+  routine_id TEXT NOT NULL REFERENCES routines (id) ON DELETE CASCADE,
+  exercise_id TEXT NOT NULL REFERENCES exercises (id) ON DELETE CASCADE,
+  sort_order INTEGER DEFAULT 0,
+  sets INTEGER,
+  reps_or_time TEXT,
+  PRIMARY KEY (routine_id, exercise_id)
+);
+
+CREATE INDEX IF NOT EXISTS routines_user_id_idx ON routines (user_id);
+CREATE INDEX IF NOT EXISTS routine_exercises_exercise_id_idx ON routine_exercises (exercise_id);
+```
 
 Para atualizar um banco já existente no Neon com a estrutura da v1.2 (exercícios customizados e alternativas):
 
@@ -478,9 +608,14 @@ DATABASE_URL=postgresql://usuario:senha@host/database?sslmode=require
 # Opcional: origens permitidas no CORS, separadas por vírgula.
 # Sem a variável, o CORS aceita qualquer origem.
 CORS_ORIGIN=
+
+# Autenticação JWT: gere uma chave longa e aleatória (ex.: openssl rand -hex 32).
+JWT_SECRET=
+# Validade do token: segundos ou sufixos s/m/h/d (padrão: 30d).
+JWT_EXPIRES_IN=30d
 ```
 
-Ajuste a URL de conexão conforme as configurações do seu banco de dados. Se `DATABASE_URL` não estiver definida, a API inicia com um aviso claro e os endpoints que acessam o banco falham.
+Ajuste a URL de conexão conforme as configurações do seu banco de dados. Se `DATABASE_URL` não estiver definida, a API inicia com um aviso claro e os endpoints que acessam o banco falham. Se `JWT_SECRET` não estiver definida, a API avisa no startup e as rotas de autenticação/protegidas ficam indisponíveis (as rotas anônimas continuam funcionando).
 
 ### 5. Inicie o servidor
 
@@ -517,7 +652,7 @@ Para verificar o funcionamento, acesse:
 - **Testes:** `npm test` (Node Test Runner, arquivos em `test/` — unitários + integração com stub do pool, sem banco real).
 - **Cobertura:** `npm run test:coverage` (`node --test --experimental-test-coverage`).
 - **CI:** `.github/workflows/ci.yml` roda lint, format check, testes e cobertura em Node 22 a cada push/PR para `main`.
-- **Segurança:** `helmet` (com CSP compatível com o Swagger UI), `express-rate-limit` e CORS com allowlist opcional (`CORS_ORIGIN`).
+- **Segurança:** `helmet` (com CSP compatível com o Swagger UI), `express-rate-limit`, CORS com allowlist opcional (`CORS_ORIGIN`), JWT HS256 opcional e senhas com `scrypt` + `timingSafeEqual`.
 - **Contribuição:** veja [CONTRIBUTING.md](./CONTRIBUTING.md) para setup local e padrão de commits.
 
 ---
@@ -528,8 +663,8 @@ Para verificar o funcionamento, acesse:
 - [x] CRUD de exercícios customizados e alternativas.
 - [x] OpenAPI/Swagger em `/docs` (Swagger UI + coleção Postman).
 - [x] Testes de integração das rotas com cobertura.
+- [x] Autenticação JWT opcional e rotinas personalizadas por usuário.
 - [ ] Migrações versionadas e seeds de exercícios.
-- [ ] Autenticação para endpoints de escrita.
 
 ---
 

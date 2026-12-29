@@ -74,3 +74,44 @@ ALTER TABLE exercises ADD COLUMN IF NOT EXISTS created_at TIMESTAMPTZ DEFAULT NO
 ALTER TABLE exercises ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ DEFAULT NOW();
 CREATE INDEX IF NOT EXISTS exercises_is_archived_idx ON exercises (is_archived);
 CREATE INDEX IF NOT EXISTS exercise_alternatives_alternative_id_idx ON exercise_alternatives (alternative_id);
+
+-- v1.4: autenticação multiusuário e rotinas personalizadas.
+CREATE TABLE IF NOT EXISTS users (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  name TEXT,
+  email TEXT UNIQUE NOT NULL,
+  password_hash TEXT NOT NULL,
+  created_at TIMESTAMPTZ DEFAULT NOW(),
+  updated_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+ALTER TABLE workout_sessions
+  ADD COLUMN IF NOT EXISTS user_id UUID REFERENCES users (id) ON DELETE SET NULL;
+ALTER TABLE exercises
+  ADD COLUMN IF NOT EXISTS user_id UUID REFERENCES users (id) ON DELETE SET NULL;
+
+CREATE INDEX IF NOT EXISTS workout_sessions_user_id_idx ON workout_sessions (user_id);
+CREATE INDEX IF NOT EXISTS exercises_user_id_idx ON exercises (user_id);
+
+CREATE TABLE IF NOT EXISTS routines (
+  id TEXT PRIMARY KEY,
+  user_id UUID REFERENCES users (id) ON DELETE CASCADE,
+  name TEXT NOT NULL,
+  description TEXT,
+  sort_order INTEGER DEFAULT 0,
+  is_archived BOOLEAN DEFAULT FALSE,
+  created_at TIMESTAMPTZ DEFAULT NOW(),
+  updated_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS routine_exercises (
+  routine_id TEXT NOT NULL REFERENCES routines (id) ON DELETE CASCADE,
+  exercise_id TEXT NOT NULL REFERENCES exercises (id) ON DELETE CASCADE,
+  sort_order INTEGER DEFAULT 0,
+  sets INTEGER,
+  reps_or_time TEXT,
+  PRIMARY KEY (routine_id, exercise_id)
+);
+
+CREATE INDEX IF NOT EXISTS routines_user_id_idx ON routines (user_id);
+CREATE INDEX IF NOT EXISTS routine_exercises_exercise_id_idx ON routine_exercises (exercise_id);

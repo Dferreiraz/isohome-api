@@ -43,7 +43,7 @@ export async function getWorkouts(req, res, next) {
   const limit = Math.min(Math.max(Number(req.query.limit) || 30, 1), 100)
 
   try {
-    return res.json(await listWorkouts(limit))
+    return res.json(await listWorkouts(limit, req.user?.id ?? null))
   } catch (error) {
     return next(error)
   }
@@ -57,7 +57,7 @@ export async function getWorkoutById(req, res, next) {
   }
 
   try {
-    const session = await findWorkoutById(id)
+    const session = await findWorkoutById(id, req.user?.id ?? null)
 
     if (!session) {
       return res.status(404).json({ error: 'Treino não encontrado' })
@@ -78,7 +78,10 @@ export async function createWorkout(req, res, next) {
   }
 
   try {
-    const result = await saveWorkoutSession(parsed.value)
+    const result = await saveWorkoutSession({
+      ...parsed.value,
+      userId: req.user?.id ?? null,
+    })
 
     if (!result.created) {
       return res.status(200).json(result.session)
@@ -107,7 +110,7 @@ export async function deleteWorkout(req, res, next) {
   }
 
   try {
-    const deleted = await deleteWorkoutById(id)
+    const deleted = await deleteWorkoutById(id, req.user?.id ?? null)
 
     if (!deleted) {
       return res.status(404).json({ error: 'Treino não encontrado' })
@@ -127,7 +130,7 @@ export async function getLastExerciseLog(req, res, next) {
   }
 
   try {
-    const log = await findLastExerciseLog(exerciseId)
+    const log = await findLastExerciseLog(exerciseId, req.user?.id ?? null)
 
     if (!log) {
       return res

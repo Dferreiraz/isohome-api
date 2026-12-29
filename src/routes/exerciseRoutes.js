@@ -7,8 +7,11 @@ import {
   deleteExercise,
   replaceExerciseAlternatives,
 } from '../controllers/exerciseController.js'
+import { optionalAuth } from '../middlewares/auth.js'
 
 const router = Router()
+
+router.use(optionalAuth)
 
 // Mantém GET /exercises/:exerciseId/last em workoutRoutes (montado antes),
 // para que a rota específica tenha prioridade sobre /exercises/:exerciseId.
